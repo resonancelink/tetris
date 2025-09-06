@@ -717,7 +717,7 @@
             position: fixed;
             inset: 0;
             pointer-events: none;
-            z-index: 2; /* 背景の上、ゲームの下 */
+            z-index: 5; /* 背景の上、ゲームの下 */
             overflow: hidden;
         }
 
@@ -737,23 +737,58 @@
             font-weight: 700;
             font-size: 20px;
             color: #C00000;
-            transform: rotate(0deg);
-            animation-name: fallCard, spinCard;
-            animation-timing-function: linear;
+            animation-name: fall, drift;
+            animation-timing-function: linear, ease-in-out;
             animation-iteration-count: 1, infinite;
         }
 
         .card.black { color: #1a1a1a; }
 
-        @keyframes fallCard {
+        /* ティーポット・ティーカップも落下させる */
+        .teapot, .teacup {
+            position: absolute;
+            top: -120px;
+            width: 68px; /* default, overridden by .teacup below */
+            height: 52px;
+            background: transparent center/contain no-repeat;
+            filter: drop-shadow(0 5px 12px rgba(0,0,0,0.18));
+            /* 落下は縦のみ、横揺れ＋微回転のゆらぎを付与 */
+            animation-name: fallTea, drift, rotateSway;
+            animation-timing-function: linear, ease-in-out, ease-in-out;
+            animation-iteration-count: 1, infinite, infinite;
+        }
+
+        /* SVGイラスト（やさしい水彩風） */
+        /* 丸い陶器の大きめティーポット */
+        .teapot { background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 72"><defs><linearGradient id="tp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="%23CFE8FF"/><stop offset="1" stop-color="%23A8D1FF"/></linearGradient></defs><ellipse cx="50" cy="44" rx="30" ry="20" fill="url(%23tp)" stroke="%2399C3F8" stroke-width="2"/><rect x="36" y="26" width="28" height="14" rx="7" fill="url(%23tp)" stroke="%2399C3F8" stroke-width="2"/><path d="M72 38 q14 2 16 10 q-2 8 -16 8" fill="none" stroke="%2399C3F8" stroke-width="4" stroke-linecap="round"/><path d="M26 40 q-10 6 -8 14 q6 4 12 0" fill="none" stroke="%2399C3F8" stroke-width="4" stroke-linecap="round"/></svg>'); }
+        /* 少し大きめで分かりやすいティーカップ（ソーサー付き） */
+        .teacup { width: 60px; height: 48px; background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 72"><defs><linearGradient id="tc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="%23FFE9B3"/><stop offset="1" stop-color="%23FFD28A"/></linearGradient></defs><ellipse cx="48" cy="52" rx="28" ry="6" fill="%23F7EAD0"/><rect x="30" y="32" width="36" height="16" rx="8" fill="url(%23tc)" stroke="%23F2BE76" stroke-width="2"/><path d="M66 34 q12 2 10 10 q-2 8 -12 6" fill="none" stroke="%23F2BE76" stroke-width="4" stroke-linecap="round"/></svg>'); }
+
+        @keyframes fall {
             0% { transform: translateY(-150px) rotate(0deg); opacity: 0; }
             5% { opacity: 1; }
             100% { transform: translateY(110vh) rotate(360deg); opacity: 1; }
         }
 
-        @keyframes spinCard {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+        /* ティー用：回転させず縦に落下 */
+        @keyframes fallTea {
+            0% { transform: translateY(-150px); opacity: 0; }
+            5% { opacity: 1; }
+            100% { transform: translateY(110vh); opacity: 1; }
+        }
+
+        /* 左右にふわっと揺れる（left を揺らす） */
+        @keyframes drift {
+            0% { left: var(--start-x); }
+            50% { left: calc(var(--start-x) + 3vw); }
+            100% { left: var(--start-x); }
+        }
+
+        /* 取っ手や注ぎ口の“ゆらぎ”を演出（微回転） */
+        @keyframes rotateSway {
+            0% { transform: rotate(-6deg); }
+            50% { transform: rotate(6deg); }
+            100% { transform: rotate(-6deg); }
         }
     </style>
 </head>
@@ -857,7 +892,7 @@
     <div class="sugar-particles" id="sugarParticles"></div>
     <div id="cardRain"></div>
     <div class="game-area">
-        <h1>不思議の国のアリス</h1>
+        <h1>不思議の国のアリステトリス</h1>
         <div class="game-container">
             <canvas id="gameCanvas" class="game-board" width="220" height="440"></canvas>
             <div class="info-panel">
@@ -1218,17 +1253,36 @@
           const s = suits[Math.floor(Math.random()*suits.length)];
           card.className = `card ${s.cls}`.trim();
           card.textContent = s.sym;
-          card.style.left = Math.random() * 100 + 'vw';
+          const startX = Math.random() * 100; // vw
+          card.style.left = startX + 'vw';
+          card.style.setProperty('--start-x', startX + 'vw');
           const fallDur = 6 + Math.random() * 6; // 6-12s
-          const spinDur = 3 + Math.random() * 3; // 3-6s
-          card.style.animationDuration = `${fallDur}s, ${spinDur}s`;
-          card.style.transform = `rotate(${Math.floor(Math.random()*360)}deg)`;
+          const driftDur = 3 + Math.random() * 3; // 3-6s
+          card.style.animationDuration = `${fallDur}s, ${driftDur}s`;
           container.appendChild(card);
           // 後始末
-          setTimeout(() => card.remove(), fallDur * 1000 + 500);
+          setTimeout(() => card.remove(), fallDur * 1000 + 600);
         }
 
-        setInterval(spawnCard, 800);
+        function spawnTeaItem() {
+          const container = document.getElementById('cardRain');
+          if (!container) return;
+          const el = document.createElement('div');
+          el.className = Math.random() < 0.5 ? 'teacup' : 'teapot';
+          const startX = Math.random() * 100; // vw
+          el.style.left = startX + 'vw';
+          el.style.setProperty('--start-x', startX + 'vw');
+          const fallDur = 7 + Math.random() * 6; // 7-13s
+          const driftDur = 3 + Math.random() * 3; // 3-6s
+          el.style.animationDuration = `${fallDur}s, ${driftDur}s`;
+          container.appendChild(el);
+          setTimeout(() => el.remove(), fallDur * 1000 + 600);
+        }
+
+        // 50% カード / 50% ティーポット・ティーカップ（同頻度）
+        setInterval(() => {
+          Math.random() < 0.5 ? spawnCard() : spawnTeaItem();
+        }, 800);
 
         // キーボード入力の処理
         document.addEventListener('keydown', (event) => {
